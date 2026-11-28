@@ -13,3 +13,7 @@ data/tv/
 data/live/
 .pytest_cache/
 data/door/
+
+# Docs: chỉ giữ README
+*.md
+!README.md
