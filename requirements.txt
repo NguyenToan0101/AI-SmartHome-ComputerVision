@@ -1,0 +1,18 @@
+# Core dependencies for Gesture AI & Perception Service
+opencv-python==5.0.0.93
+mediapipe==0.10.35
+fastapi==0.139.0
+uvicorn==0.51.0
+python-dotenv==1.2.2
+requests==2.34.2
+pyyaml==6.0.3
+numpy==2.5.1
+# Intel RealSense D455 (face-local: depth / IR anti-spoofing). Optional: webcam works without it
+pyrealsense2==2.59.2.11152
+# Vẽ chữ tiếng Việt có dấu lên hình camera (face-local)
+pillow==12.3.0
+# Nhận diện biển số (Garage): chạy 2 model ONNX (YOLOv9 phát hiện biển + OCR đọc ký tự)
+onnxruntime==1.27.0
+# Testing & client
+httpx==0.28.1
+pytest>=8.0.0

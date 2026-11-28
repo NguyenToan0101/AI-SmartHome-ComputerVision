@@ -1,0 +1,15 @@
+.venv/
+models/*.task
+__pycache__/
+.env
+*.pyc
+config/gesture_bindings.user.yaml
+config/gesture_devices.cache.json
+models/*.onnx
+data/faces/
+data/study/
+data/garage/
+data/tv/
+data/live/
+.pytest_cache/
+data/door/

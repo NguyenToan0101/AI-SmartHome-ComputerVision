@@ -1,0 +1,296 @@
+# ============================================================
+# SYNA SmartHome OS — Perception Service Configuration
+# Focus: Multimodal Computer Vision Gesture AI & Action Mapping
+# Conforms to Getsure AI.docx & SYNA_Gesture_AI_Catalog.docx
+# ============================================================
+
+# Device UUID mappings by category
+# Left hand selects device: 1=LIGHT, 2=AC, 3=FAN, 4=ROLLING_DOOR, 5=CURTAIN (the GATE id is used for the curtain)
+devices:
+  LIGHT: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+  AC: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+  FAN: "6643cf42-bb8e-434e-a440-743afe06c457"
+  GATE: "2d566d0a-f7d6-4fac-a0bf-18912da4ab28"
+  WATER_PUMP: "664017ce-c045-4b0e-9a26-f9f95f996803"
+  ROLLING_DOOR: "2d566d0a-f7d6-4fac-a0bf-18912da4ab28"
+
+# Node IDs for MQTT topic routing
+nodes:
+  LIGHT: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+  AC: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+  FAN: "664017ce-c045-4b0e-9a26-f9f95f996803"
+  GATE: "8d1cdd82-b339-469e-be13-7e91070f7ae5"
+  WATER_PUMP: "664017ce-c045-4b0e-9a26-f9f95f996803"
+  ROLLING_DOOR: "8d1cdd82-b339-469e-be13-7e91070f7ae5"
+
+gesture:
+  model_path: models/gesture_recognizer.task
+  pose_model_path: models/pose_landmarker.task
+  
+  min_confidence: 0.60
+  stable_frames: 8
+  cooldown_seconds: 2.0
+  # Swipes can follow each other after this delay (cycling through lights); static gestures keep cooldown_seconds
+  dynamic_cooldown_seconds: 0.8
+  # Which hand is which: "mediapipe" (MediaPipe handedness, works anywhere in the image) or
+  # "position" (left / right half of the image, old behavior)
+  handedness: mediapipe
+  # MediaPipe's "Left"/"Right" label on the mirrored frame is the opposite of the user's real hand.
+  # true = swap it (left/right were mixed up without this). Set false if your camera already mirrors.
+  swap_handedness: true
+  # Left-hand device selection must be seen in left_hand_votes of the last left_hand_window frames
+  left_hand_window: 7
+  left_hand_votes: 5
+  
+  dynamic:
+    enabled: true
+    buffer_frames: 30
+    min_swipe_distance: 0.14
+    min_vertical_distance: 0.14
+    min_wave_cycles: 2
+    velocity_threshold: 0.4
+    
+  pose:
+    enabled: true
+    min_confidence: 0.55
+
+# ------------------------------------------------------------
+# DEVICE_MAP — Gesture to Device Action Mapping (Fallback / Static)
+# ------------------------------------------------------------
+device_map:
+  gestures:
+    OPEN_PALM:
+      device_id: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+      action: POWER_ON
+      parameters: {}
+      
+    FIST:
+      device_id: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+      action: POWER_OFF
+      parameters: {}
+      
+    THUMBS_UP:
+      device_id: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+      action: TEMPERATURE_PLUS
+      parameters: {}
+      
+    THUMBS_DOWN:
+      device_id: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+      action: TEMPERATURE_MINUS
+      parameters: {}
+      
+    POINTING:
+      device_id: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+      action: STOP
+      parameters: {}
+
+    SWIPE_RIGHT:
+      device_id: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+      action: SET_FAN
+      parameters:
+        fan: "MID"
+
+    SWIPE_LEFT:
+      device_id: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+      action: SET_FAN
+      parameters:
+        fan: "AUTO"
+
+    CIRCLE_CW:
+      device_id: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+      action: SET_MODE
+      parameters:
+        mode: "COOL"
+
+    CIRCLE_CCW:
+      device_id: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+      action: SET_MODE
+      parameters:
+        mode: "AUTO"
+
+    PINCH:
+      device_id: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+      action: SET_SWING
+      parameters:
+        swing: true
+
+    WAVE:
+      device_id: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+      action: POWER_ON
+      parameters: {}
+
+    DOUBLE_WAVE:
+      device_id: "f803473e-8f7f-4dcd-8001-5ce1fc2f4dc4"
+      action: POWER_ON
+      parameters: {}
+
+# ============================================================
+# Face AI: nhận diện khuôn mặt đã đăng ký trong app SYNA -> mở cửa chính
+# python -m app.main --mode face   (cần FACE_HOME_ID hoặc GESTURE_HOME_ID trong .env)
+# ============================================================
+face:
+  detector_model: models/face_detection_yunet_2023mar.onnx
+  recognizer_model: models/face_recognition_sface_2021dec.onnx
+  gallery_dir: data/faces            # Đặc trưng khuôn mặt đã học (không chứa ảnh gốc)
+  sync_seconds: 10                   # Chu kỳ lấy hồ sơ khuôn mặt mới từ backend để học
+  camera_id: front-door              # Tên camera ghi vào nhật ký mở cửa
+  # --- Huấn luyện từ video đăng ký ---
+  train_fps: 8                       # Số khung hình/giây lấy từ video
+  min_face_size: 80                  # Cạnh nhỏ nhất của khuôn mặt (px)
+  min_sharpness: 35                  # Độ nét tối thiểu (phương sai Laplacian)
+  min_samples: 8                     # Ít hơn số mẫu tốt này -> báo lỗi, yêu cầu quay lại
+  max_samples: 48                    # Số đặc trưng tối đa giữ lại cho 1 người
+  min_yaw_range: 25                  # Độ quay ngang tối thiểu (độ) giữa trái và phải
+  # --- Nhận diện ---
+  detect_score: 0.85                 # Ngưỡng tin cậy phát hiện khuôn mặt (YuNet)
+  match_threshold: 0.40              # Cosine tối thiểu để coi là "giống" (SFace khuyến nghị 0.363)
+  unlock_threshold: 0.48             # Cosine tối thiểu để MỞ CỬA (chặt hơn để an toàn)
+  min_margin: 0.06                   # Chênh lệch với người giống thứ hai
+  stable_frames: 5                   # Số khung hình liên tiếp cùng 1 người trước khi mở cửa
+  unlock_cooldown_seconds: 15
+  unknown_report_frames: 25          # Người lạ xuất hiện liên tục N khung hình -> báo backend
+  # --- Tự học (online learning) ---
+  self_learning: true
+  learn_threshold_bonus: 0.12        # Chỉ học khi điểm >= ngưỡng của người đó + giá trị này
+  learn_novelty: 0.88                # Chỉ học mẫu mới khác các mẫu đã có (cosine < giá trị này)
+  max_adaptive_samples: 30
+
+  # ------------------------------------------------------------
+  # Đăng ký + nhận diện trực tiếp trên máy: python -m app.main --mode face-local
+  # Dùng chung các ngưỡng nhận diện ở trên; gallery riêng: data/faces/local
+  # Xem REPORT_FACE_RECOGNITION.md
+  # ------------------------------------------------------------
+  local:
+    camera: auto                     # auto (RealSense nếu có, không thì webcam) | realsense | webcam
+    mirror: true                     # lật ảnh như gương (trái của bạn = trái màn hình)
+    detect_max_width: 0              # >0: tìm mặt trên ảnh thu nhỏ còn N px (nhanh ~40%, kém chính xác hơn với mặt ở gần). 0 = tắt
+    realsense:
+      width: 848                     # 848x480 là độ phân giải độ sâu tốt nhất của D455
+      height: 480
+      fps: 30
+      ir: true                       # bật camera hồng ngoại trái để chống màn hình
+      emitter: false                 # máy chiếu laser: đo thật trên D455 ở 0.6 m, BẬT làm độ sâu quanh mũi nhiễu (33% khung người thật bị chặn nhầm), TẮT thì 100% đúng. Chỉ bật khi phòng rất tối
+      laser_power: null              # null = mặc định của máy (0-360 mW)
+      serial: ""                     # nhiều camera RealSense: điền số serial
+      spatial_filter: false          # lọc mịn độ sâu: rất tốn CPU (hàng chục ms/khung), chỉ bật khi máy mạnh
+    enroll:
+      samples_per_step: 6            # số khung hình tốt cần ở mỗi bước
+      step_timeout_seconds: 15       # quá thời gian 1 bước -> đăng ký thất bại
+      yaw_degrees: 15                # quay trái / phải tối thiểu (độ)
+      pitch_degrees: 8               # ngẩng / cúi tối thiểu (độ)
+      front_max_yaw: 15              # bước "nhìn thẳng": mặt lệch tối đa (độ)
+      require_pitch: false           # false: bước ngẩng/cúi hết giờ thì bỏ qua
+      min_face_size: 80
+      min_sharpness: 35
+      spoof_fail_frames: 30          # bị phát hiện giả mạo liên tục N khung -> huỷ lượt đăng ký
+      duplicate_threshold: 0.50      # giống người đã đăng ký (tên khác) từ mức này -> từ chối
+      min_quality: 0.40
+      retry_delay_seconds: 3         # thất bại -> tự đăng ký lại sau N giây
+      max_attempts: 0                # 0 = không giới hạn số lần đăng ký lại
+    anti_spoof:
+      mode: auto                     # auto (bật khi có độ sâu) | on (bắt buộc RealSense) | off
+      min_distance: 0.30             # m
+      max_distance: 1.20             # m (xa hơn độ sâu bị nhiễu, khó phân biệt mặt thật / ảnh)
+      min_valid_ratio: 0.45          # tỉ lệ điểm độ sâu hợp lệ trên mặt
+      min_face_width_m: 0.10         # bề ngang mặt thật (m): ảnh trên điện thoại nhỏ hơn
+      max_face_width_m: 0.26
+      min_relief_mm: 4.0             # độ lồi lõm tối thiểu so với mặt phẳng (ảnh / màn hình ~1-2 mm)
+      min_nose_mm: 7.0               # mũi nhô hơn má tối thiểu (mặt thật ~15-25 mm)
+      use_ir: true                   # yêu cầu thấy mặt trên ảnh hồng ngoại (màn hình không hiện trên IR)
+      ir_detect_score: 0.60
+      window: 8                      # bỏ phiếu trên N khung gần nhất
+      min_live_votes: 5              # cần >= K khung "người thật"
+
+# ============================================================
+# Trung tâm camera (cửa sổ có nút bấm): python launcher.py
+# Xem HUONG_DAN_TICH_HOP_APP.md
+# ============================================================
+home:
+  parent_pin: ""                     # mã PIN phụ huynh để quy đổi / bật giờ chơi (trống = không hỏi). Env: PARENT_PIN
+  # Mỗi nút = 1 camera. camera: webcam | realsense | auto ; index: số thứ tự webcam (0, 1, 2...)
+  # Hai nút dùng chung 1 camera thì bấm nút này sẽ tự dừng nút kia (1 camera chỉ mở được 1 lúc).
+  cameras:
+    living_room: {name: "Camera phòng khách", mode: gesture, camera: realsense, index: 0}   # RealSense D455 (chỉ ảnh màu)
+    front_door:  {name: "Camera cửa chính",   mode: door,    camera: realsense, index: 0}   # RealSense D455
+    tv_room:     {name: "Camera giám sát",    mode: tv,      camera: realsense, index: 0}
+    kid_room:    {name: "Camera phòng con",   mode: study,   camera: realsense, index: 0}
+    # Tất cả 5 nút dùng RealSense D455 (chạy 1 nút 1 lúc). Garage: realsense = luôn D455 kể cả khi tắt chống giả
+    #   mạo; auto = theo nút chống giả mạo: BẬT -> RealSense D455 (có độ sâu), TẮT -> webcam (đổi ngay khi
+    #   bấm nút, không cần khởi động lại). webcam / realsense = luôn dùng camera đó.
+    #   width/height/fps: độ phân giải webcam (bỏ trống = mặc định 640x480). 4K@30 hoặc 1920x1080@60
+    #   realsense: ghi đè face.local.realsense cho riêng garage (màu + độ sâu 1280x720; bật đèn chiếu
+    #   hồng ngoại để đo được độ sâu trên bề mặt trơn như biển số trắng; không cần ảnh IR)
+    garage:      {name: "Camera Garage",      mode: garage,  camera: realsense, index: 0, width: 1920, height: 1080, fps: 60,
+                  realsense: {width: 1280, height: 720, fps: 30, ir: false, emitter: true}}
+  # Thiết bị được điều khiển. Lấy id bằng: python -m app.main --mode devices
+  # Để trống id = chỉ ghi log, KHÔNG gửi lệnh (an toàn khi chưa cấu hình).
+  # Env: MAIN_DOOR_DEVICE_ID, GARAGE_DEVICE_ID, TV_DEVICE_ID, COMPUTER_DEVICE_ID
+  devices:
+    main_door:   {id: "70de950a-14b3-4b44-ac67-e2ff4e2c5d17", action: OPEN}  # "Cửa chính phòng khách" (DOOR) - mở khi nhận ra người nhà
+    garage_door: {id: "c77b64a6-e163-44eb-83d2-431de5eb8f43", action: OPEN}  # "Cửa cuốn" (ROLLING_DOOR, phòng Garage) - mở khi biển số hợp lệ
+    tv:          {id: "", turn_on: POWER_ON, turn_off: POWER_OFF}
+    computer:    {id: "", turn_on: POWER_ON, turn_off: POWER_OFF}
+  door:
+    cooldown_seconds: 15             # cùng 1 người: không gửi lệnh mở cửa lại trong N giây
+  study:
+    grace_seconds: 8                 # mặt khuất khỏi camera < N giây vẫn tính là đang học
+    min_session_seconds: 20          # chỉ tính khi ngồi học liên tục >= N giây (tránh đi ngang qua)
+    # Chỉ tính giờ học khi thấy SÁCH / VỞ trước mặt con (RF-DETR, lớp "book", dùng chung model Camera TV).
+    # Đặt camera thấy cả mặt con lẫn mặt bàn học. false = chỉ cần thấy mặt là tính (như cũ).
+    require_book: true
+    book_detect_conf: 0.35           # ngưỡng nhận diện sách vở (thấy vở mà không nhận -> hạ xuống 0.25)
+    book_detect_interval: 1.0        # tìm sách vở mỗi N giây (chạy nền)
+    book_hold_seconds: 10            # tay che / cúi viết làm mất sách vở < N giây vẫn coi là còn sách
+    book_max_dx_faces: 3.0           # sách lệch ngang so với mặt tối đa N lần bề ngang mặt
+    book_max_below_faces: 7.0        # sách thấp hơn cằm tối đa N lần chiều cao mặt
+    book_min_width_faces: 0.6        # sách rộng ít nhất N lần bề ngang mặt (loại sách nhỏ trên giá phía sau)
+    book_max_behind_m: 0.4           # có độ sâu D455: sách xa camera hơn mặt quá N mét -> không tính
+    default_study_minutes: 2         # tỉ lệ mặc định: 2 phút học ...
+    default_play_minutes: 1          # ... = 1 phút chơi
+    warn_before_seconds: 60          # báo trước khi hết giờ chơi
+  tv:
+    # Chế độ "Giám sát con chơi game, xem TV": chỉ đếm khi BẬT giám sát (tab "Giám sát con" của cửa sổ trung tâm,
+    # nút / phím G trên cửa sổ Camera giám sát, hoặc app qua PUT /monitor/settings). Khi đó đếm riêng:
+    #   - xem TV      : có NGƯỜI (không cần khuôn mặt) + TV đang bật liên tục quá N phút -> báo phụ huynh
+    #   - chơi máy tính: có người NGỒI TRƯỚC laptop / PC liên tục quá M phút -> báo phụ huynh + nút "Tắt máy tính"
+    #     (POWER_OFF tới home.devices.computer qua backend; máy tính cần agent nhận lệnh - KE_HOACH_AGENT_WINDOWS.md)
+    # tv_in_view  : camera thấy cả TV và người trong phòng - nhận diện TV + TV bật/tắt bằng hình ảnh
+    # camera_on_tv: camera gắn trên / dưới TV (không thấy TV) - có người là tính (chưa biết TV bật hay tắt)
+    placement: tv_in_view
+    default_alert_minutes: 30        # số phút xem TV mặc định trước khi đặt lần đầu (đổi ở tab "Giám sát con" / phím + -)
+    default_computer_alert_minutes: 30  # số phút ngồi máy tính mặc định (đổi ở tab "Giám sát con" / phím ] [)
+    grace_seconds: 15                # rời đi / TV tắt < N giây vẫn tính là liên tục
+    min_session_seconds: 30          # có người < N giây (đi ngang qua) không tính
+    windows_notification: true       # hiện thông báo Windows khi vượt ngưỡng (sau này: thông báo trong app)
+    tv_detect_conf: 0.45             # ngưỡng nhận diện TV (RF-DETR)
+    person_detect_conf: 0.5          # ngưỡng nhận diện người (cùng model RF-DETR, lớp "person")
+    person_min_height: 0.12          # người cao < N lần khung hình thì bỏ (quá xa / ảnh treo tường)
+    person_max_in_tv: 0.6            # người nằm >= N phần trong màn hình TV / máy tính = nhân vật trong phim, bỏ
+    tv_detect_interval: 1.0          # tìm TV + máy tính + người mỗi N giây (chạy nền)
+    screen_on_ratio: 0.8             # TV bật: màn hình sáng >= 0.8 lần vùng xung quanh...
+    screen_motion: 3.0               # ...hoặc hình trên màn hình thay đổi >= N (0-255)
+    # Máy tính: laptop = lớp "laptop"; PC = lớp "tv" (COCO gộp màn hình máy tính vào "tv") có bàn phím / chuột
+    # ngay bên dưới. Đặt camera nhìn chéo từ bên cạnh để thấy cả người lẫn máy (nhìn thẳng sau lưng sẽ bị che).
+    watch_computer: true             # false = chỉ giám sát TV (khi đó màn hình máy tính có thể bị tính là TV)
+    computer_detect_conf: 0.45       # ngưỡng nhận diện laptop / màn hình PC
+    keyboard_detect_conf: 0.35       # ngưỡng nhận diện bàn phím / chuột
+    computer_hold_seconds: 10        # người ngồi che máy tính < N giây vẫn coi là còn máy tính
+    computer_near: 0.5               # hộp người chạm vùng quanh máy (nới thêm N lần kích thước máy) = ngồi trước máy
+    # Trạng thái giám sát + số phút lưu ở data/tv/monitor.json (bản cũ data/tv/away.json tự đọc sang)
+  garage:
+    plates_file: data/garage/plates.json   # danh sách biển số được phép (quản lý trong cửa sổ trung tâm)
+    detect_conf: 0.40                # ngưỡng phát hiện biển số
+    min_plate_width: 32              # biển số nhỏ hơn N px (quy về khung rộng 640, tự nhân theo độ phân giải thật) thì bỏ qua
+    display_width: 1280              # thu nhỏ hình hiển thị còn N px (4K không vừa màn hình); 0 = giữ nguyên
+    # Chống giả mạo (ảnh in / màn hình): cần RealSense. Bật/tắt ở tab Garage của cửa sổ trung tâm hoặc phím A
+    # trên cửa sổ camera (lưu ở data/garage/settings.json). Giá trị dưới chỉ dùng khi chưa bấm lần nào.
+    anti_spoof: true
+    plane_check:
+      tolerance_mm: 20               # điểm quanh biển lệch khỏi mặt phẳng biển quá N mm = "không phẳng"
+      min_offplane_ratio: 0.30       # >= 30% điểm quanh biển không phẳng -> biển gắn trên xe thật
+      depth_band_m: 0.6              # chỉ xét điểm quanh biển trong ± N m so với biển (bỏ tường / nền xa)
+    min_char_conf: 0.55              # độ tin cậy tối thiểu của từng ký tự
+    window: 12                       # bỏ phiếu trên N khung hình gần nhất
+    min_votes: 4                     # cần cùng 1 biển số >= N lần mới quyết định
+    open_cooldown_seconds: 60        # cùng 1 xe: không mở lại trong N giây
+    max_edit_distance: 0             # cho phép sai N ký tự khi so danh sách (0 = phải khớp hoàn toàn)
